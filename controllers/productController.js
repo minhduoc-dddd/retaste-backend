@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Product = require('../models/Product');
 const Order = require('../models/Order');
+const { isAdminRole } = require('../middleware/authMiddleware');
 
 // 1. Lấy tất cả sản phẩm
 const getAllProducts = async (req, res) => {
@@ -12,7 +13,7 @@ const getAllProducts = async (req, res) => {
   }
 };
 
-// 2. Thêm sản phẩm mới (Admin)
+// 2. Thêm sản phẩm mới (Chỉ Admin)
 const createProduct = async (req, res) => {
   try {
     const { product_name, category, base_price, description, image_url, is_available, best_seller } = req.body;
@@ -35,17 +36,47 @@ const createProduct = async (req, res) => {
   }
 };
 
-// 3. Cập nhật sản phẩm (Admin)
+// 3. Cập nhật sản phẩm (Admin được sửa toàn bộ; Nhân viên chỉ được bật/tắt is_available)
 const updateProduct = async (req, res) => {
   try {
     const { id } = req.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ message: 'ID sản phẩm không hợp lệ' });
     }
-    const updateData = { ...req.body };
-    if (updateData.base_price !== undefined) {
-      updateData.base_price = Number(updateData.base_price);
+
+    const userRole = req.userAuth?.role;
+    const isUserAdmin = isAdminRole(userRole);
+
+    if (!isUserAdmin) {
+      // Nhân viên chỉ được phép bật/tắt trạng thái hết món tạm thời (is_available)
+      const forbiddenKeys = ['product_name', 'category', 'base_price', 'description', 'image_url', 'best_seller'];
+      const attemptedForbidden = forbiddenKeys.some((k) => req.body[k] !== undefined);
+      if (attemptedForbidden || req.body.is_available === undefined) {
+        return res.status(403).json({
+          message: 'Nhân viên chỉ được phép bật/tắt trạng thái Còn món / Hết món tạm thời. Chỉ Admin mới được sửa thông tin và giá món!'
+        });
+      }
+
+      const updatedAvail = await Product.findByIdAndUpdate(
+        id,
+        { is_available: Boolean(req.body.is_available) },
+        { new: true }
+      );
+      if (!updatedAvail) {
+        return res.status(404).json({ message: 'Không tìm thấy sản phẩm' });
+      }
+      return res.json(updatedAvail);
     }
+
+    const updateData = {};
+    if (req.body.product_name !== undefined) updateData.product_name = String(req.body.product_name).trim();
+    if (req.body.category !== undefined) updateData.category = req.body.category;
+    if (req.body.base_price !== undefined) updateData.base_price = Number(req.body.base_price);
+    if (req.body.description !== undefined) updateData.description = req.body.description;
+    if (req.body.image_url !== undefined) updateData.image_url = req.body.image_url;
+    if (req.body.is_available !== undefined) updateData.is_available = Boolean(req.body.is_available);
+    if (req.body.best_seller !== undefined) updateData.best_seller = Boolean(req.body.best_seller);
+
     const updated = await Product.findByIdAndUpdate(id, updateData, { new: true });
     if (!updated) {
       return res.status(404).json({ message: 'Không tìm thấy sản phẩm' });
@@ -53,6 +84,31 @@ const updateProduct = async (req, res) => {
     res.json(updated);
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi cập nhật sản phẩm', error: error.message });
+  }
+};
+
+// 3b. Bật / tắt nhanh trạng thái Còn món / Tạm hết (Dành cho cả Admin & Nhân viên)
+const toggleProductAvailability = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'ID sản phẩm không hợp lệ' });
+    }
+    const product = await Product.findById(id);
+    if (!product) {
+      return res.status(404).json({ message: 'Không tìm thấy sản phẩm' });
+    }
+
+    const nextState =
+      req.body.is_available !== undefined
+        ? Boolean(req.body.is_available)
+        : !(product.is_available !== false);
+
+    product.is_available = nextState;
+    await product.save();
+    res.json(product);
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi cập nhật trạng thái món ăn', error: error.message });
   }
 };
 
@@ -149,7 +205,7 @@ const getRecommendations = async (req, res) => {
   }
 };
 
-// 5. Xóa sản phẩm (Admin)
+// 5. Xóa sản phẩm (Chỉ Admin)
 const deleteProduct = async (req, res) => {
   try {
     const deleted = await Product.findByIdAndDelete(req.params.id);
@@ -166,6 +222,7 @@ module.exports = {
   getAllProducts,
   createProduct,
   updateProduct,
+  toggleProductAvailability,
   getRecommendations,
   deleteProduct
 };

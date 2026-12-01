@@ -21,6 +21,14 @@ const userSchema = new mongoose.Schema({
   },
   phone_number: {
     type: String
+  },
+  reset_otp: {
+    type: String,
+    default: null
+  },
+  reset_otp_expires: {
+    type: Date,
+    default: null
   }
 }, { timestamps: true }); // Tự động tạo created_at và updated_at
 

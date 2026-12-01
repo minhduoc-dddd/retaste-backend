@@ -6,9 +6,10 @@ const settingSchema = new mongoose.Schema({
   enable_bank: { type: Boolean, default: true },
   gemini_api_key: { type: String, default: '' },
   bank_info: {
-    bank_id: { type: String, default: 'MB' }, // Mã ngân hàng (VD: MB, VCB, ACB, CTG...)
-    account_no: { type: String, default: '' }, // Số tài khoản
-    account_name: { type: String, default: '' } // Tên chủ tài khoản
+    bank_id: { type: String, default: 'MB' }, // Ngân hàng thụ hưởng (Mã Napas/VietQR: MB, VCB, ICB...)
+    bank_name: { type: String, default: 'MB Bank - Ngân hàng Quân Đội' },
+    account_no: { type: String, default: '0388889999' }, // Số tài khoản nhận thanh toán
+    account_name: { type: String, default: 'RETASTE RESTAURANT' } // Tên chủ tài khoản thụ hưởng
   }
 }, { timestamps: true });
 

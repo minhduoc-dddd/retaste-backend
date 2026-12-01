@@ -4,14 +4,17 @@ const {
   getAllProducts,
   createProduct,
   updateProduct,
+  toggleProductAvailability,
   getRecommendations,
   deleteProduct
 } = require('../controllers/productController');
+const { requireAdmin, requireStaffOrAdmin } = require('../middleware/authMiddleware');
 
 router.get('/', getAllProducts);
-router.post('/', createProduct);
-router.put('/:id', updateProduct);
 router.get('/recommend/:userId', getRecommendations);
-router.delete('/:id', deleteProduct);
+router.post('/', requireAdmin, createProduct);
+router.put('/:id', requireStaffOrAdmin, updateProduct);
+router.patch('/:id/availability', requireStaffOrAdmin, toggleProductAvailability);
+router.delete('/:id', requireAdmin, deleteProduct);
 
 module.exports = router;

@@ -8,6 +8,8 @@ require('dotenv').config();
 
 const Product = require('./models/Product');
 const Order = require('./models/Order');
+const User = require('./models/User');
+const bcrypt = require('bcryptjs');
 
 const app = express();
 
@@ -103,10 +105,40 @@ const seedInitialProductsIfEmpty = async () => {
 };
 
 // ================= KẾT NỐI MONGODB =================
+const seedDefaultAccountsIfEmpty = async () => {
+  try {
+    const defaultAccounts = [
+      {
+        full_name: 'Minh Dược',
+        email: 'dominhduoc283@gmail.com',
+        role: 'admin',
+        phone_number: '0905888999'
+      },
+      {
+        full_name: 'Phi Long (Nhân viên)',
+        email: 'philong.staff@retaste.vn',
+        role: 'nhan_vien',
+        phone_number: '0905666777'
+      }
+    ];
+    for (const acc of defaultAccounts) {
+      const exists = await User.findOne({ email: acc.email });
+      if (!exists) {
+        const salt = await bcrypt.genSalt(10);
+        const password_hash = await bcrypt.hash('123456', salt);
+        await User.create({ ...acc, password_hash });
+      }
+    }
+  } catch (err) {
+    console.error('Lỗi khởi tạo tài khoản mặc định:', err.message);
+  }
+};
+
 mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/retaste_db')
   .then(() => {
     console.log('✅ Đã kết nối thành công tới MongoDB (retaste_db)');
     seedInitialProductsIfEmpty();
+    seedDefaultAccountsIfEmpty();
   })
   .catch((err) => console.error('❌ Lỗi kết nối MongoDB:', err));
 
